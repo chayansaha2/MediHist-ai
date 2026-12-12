@@ -294,7 +294,7 @@ async def get_all_records(user_id: str = "default_user") -> List[Dict[str, Any]]
         .select(
             "id, document_type, doctor_name, referring_doctor, reporting_doctor, "
             "hospital_or_clinic, visit_date, visit_time, diagnosis_or_symptoms, "
-            "medications, recommended_tests, summary_en, summary_bn, created_at"
+            "medications, recommended_tests, summary_en, summary_bn, file_path, file_mime_type, created_at"
         )
         .eq("user_id", user_id)
         .order("created_at", desc=True)
