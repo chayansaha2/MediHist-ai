@@ -12,6 +12,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  Eye,
   FileText,
   KeyRound,
   Loader2,
@@ -37,6 +38,8 @@ import {
 } from "@/lib/doctorApi";
 import { TrendChart } from "@/components/doctor/TrendChart";
 import { ClinicalReportView } from "@/components/doctor/ClinicalReportView";
+import { DocumentModal } from "@/components/DocumentModal";
+import { MedicalRecord } from "@/lib/types";
 
 const STORAGE_KEY = "medihist_doctor_session";
 
@@ -157,6 +160,7 @@ export default function DoctorPortalPage() {
 
   const [activeTab, setActiveTab] = useState<"trends" | "timeline" | "pending">("trends");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [previewRec, setPreviewRec] = useState<MedicalRecord | null>(null);
 
   const [summaryLang, setSummaryLang] = useState<"en" | "bn">(lang);
   const [summary, setSummary] = useState<DoctorPortalSummaryResponse | null>(null);
@@ -722,14 +726,26 @@ export default function DoctorPortalPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setExpandedId(isOpen ? null : rec.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                    >
-                      {isOpen ? c.hideDetails : c.showDetails}
-                      {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {rec.file_url && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRec(rec)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-500/20 dark:text-teal-300"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          {lang === "bn" ? "আসল কপি দেখুন" : "View Original"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(isOpen ? null : rec.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      >
+                        {isOpen ? c.hideDetails : c.showDetails}
+                        {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
                   </div>
 
                   {rec.diagnosis_or_symptoms?.length > 0 && (
@@ -794,6 +810,18 @@ export default function DoctorPortalPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {previewRec?.file_url && (
+        <DocumentModal
+          url={previewRec.file_url}
+          mimeType={previewRec.file_mime_type}
+          title={`${previewRec.document_type} — ${previewRec.visit_date || previewRec.created_at.slice(0, 10)}`}
+          subtitle={[previewRec.doctor_name || previewRec.referring_doctor, previewRec.hospital_or_clinic]
+            .filter(Boolean)
+            .join(" • ")}
+          onClose={() => setPreviewRec(null)}
+        />
       )}
     </div>
   );

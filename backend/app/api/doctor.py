@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from supabase import create_client
 
 from app.core.config import settings
+from app.services.storage_service import attach_signed_urls
 
 load_dotenv()
 
@@ -228,7 +229,7 @@ def _load_filtered_data(patient_id: str, range_key: str, doctor_filter: Optional
         .select(
             "id, document_type, doctor_name, referring_doctor, reporting_doctor, "
             "hospital_or_clinic, visit_date, visit_time, diagnosis_or_symptoms, "
-            "medications, recommended_tests, summary_en, summary_bn, created_at"
+            "medications, recommended_tests, summary_en, summary_bn, file_path, file_mime_type, created_at"
         )
         .eq("user_id", patient_id)
         .order("created_at", desc=True)
@@ -373,6 +374,7 @@ def _load_filtered_data(patient_id: str, range_key: str, doctor_filter: Optional
     except Exception as exc:
         print(f"[DOCTOR OBSERVATIONS WARN] {exc}")
 
+    attach_signed_urls(filtered_records)
     return filtered_records, pending_tests, observations, sorted(doctors_set)
 
 

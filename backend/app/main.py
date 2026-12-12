@@ -2,6 +2,7 @@ from typing import Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.services.storage_service import upload_original_file, attach_file_metadata, attach_signed_urls
 from app.models.record_schema import ChatRequest, ChatResponse
 from app.services.ocr_service import extract_medical_document
 from app.services.db_service import (
@@ -55,7 +56,10 @@ async def upload_and_save_record(
     try:
         file_bytes = await file.read()
         extracted_data = await extract_medical_document(file_bytes, mime_type=content_type)
+        stored_file_path = upload_original_file(user_id, file_bytes, file.filename or "document", content_type)
         saved_record = await save_medical_record(extracted_data, user_id=user_id)
+        # Link uploaded file path and MIME type to the saved database record
+        attach_file_metadata(saved_record["id"], stored_file_path, content_type)
         return {
             "message": "Medical record extracted and saved successfully.",
             "record_id": saved_record["id"],
@@ -72,6 +76,7 @@ async def list_medical_records(user_id: str = "default_user"):
     """Retrieves all stored medical records for a given user."""
     try:
         records = await get_all_records(user_id=user_id)
+        attach_signed_urls(records)
         return {"count": len(records), "records": records}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch records: {str(e)}")

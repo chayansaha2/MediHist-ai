@@ -65,6 +65,9 @@ export interface MedicalRecord {
   recommended_tests: RecommendedTest[];
   summary_en: string;
   summary_bn: string;
+  file_path?: string | null;
+  file_mime_type?: string | null;
+  file_url?: string | null;
   created_at: string;
 }
 
