@@ -42,12 +42,19 @@ async def upload_and_save_record(
     Extracts structured clinical data, metadata, and dynamic observations from a medical image,
     auto-links any fulfilled pending tests, registers new ML features, and saves to Supabase.
     """
-    if not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be an image.")
+    content_type = file.content_type or ""
+    if (file.filename or "").lower().endswith(".pdf"):
+        content_type = "application/pdf"
+
+    if not (content_type.startswith("image/") or content_type == "application/pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file must be an image (PNG, JPG, WEBP) or a PDF.",
+        )
 
     try:
-        image_bytes = await file.read()
-        extracted_data = await extract_medical_document(image_bytes)
+        file_bytes = await file.read()
+        extracted_data = await extract_medical_document(file_bytes, mime_type=content_type)
         saved_record = await save_medical_record(extracted_data, user_id=user_id)
         return {
             "message": "Medical record extracted and saved successfully.",

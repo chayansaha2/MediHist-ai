@@ -1,5 +1,3 @@
-import io
-from PIL import Image
 from google import genai
 from google.genai import types
 from app.core.config import settings
@@ -9,20 +7,22 @@ from app.models.record_schema import ExtractedMedicalRecord
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 
-async def extract_medical_document(image_bytes: bytes) -> ExtractedMedicalRecord:
+async def extract_medical_document(
+    file_bytes: bytes, mime_type: str = "image/png"
+) -> ExtractedMedicalRecord:
     """
-    Processes a medical document image (prescription, lab report, CT/MRI report)
-    containing mixed English and Bengali text, and extracts structured clinical metadata
-    along with dynamic, normalized ML-ready observations.
+    Processes a medical document (image or multi-page PDF) containing mixed English
+    and Bengali text, and extracts structured clinical metadata along with dynamic,
+    normalized ML-ready observations.
     """
-    image = Image.open(io.BytesIO(image_bytes))
+    document_part = types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
 
     prompt = """
     You are an expert medical data digitization assistant specialized in South Asian healthcare records.
-    Analyze the attached medical document (prescription, lab report, imaging report, or clinical note).
+    Analyze the attached medical document (prescription, lab report, imaging report, or clinical note — image or multi-page PDF).
     The text may contain a mix of English medical terminology and Bengali handwritten or printed notes.
 
-    Extract all relevant clinical details accurately into the requested structured schema:
+    Extract all relevant clinical details accurately across ALL pages into the requested structured schema:
     1. Identify clinic/hospital, visit/report date (YYYY-MM-DD), and exact time (24-hour HH:MM) if printed or written.
     2. Separate doctor roles when applicable:
        - 'doctor_name': Primary consulting doctor (for prescriptions) or referring doctor (for reports).
@@ -39,7 +39,7 @@ async def extract_medical_document(image_bytes: bytes) -> ExtractedMedicalRecord
 
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
-        contents=[image, prompt],
+        contents=[document_part, prompt],
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             response_schema=ExtractedMedicalRecord,
