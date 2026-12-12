@@ -12,6 +12,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  Columns2,
   Eye,
   FileText,
   KeyRound,
@@ -313,7 +314,7 @@ export default function DoctorPortalPage() {
   const handleCopySummary = async () => {
     if (!summary) return;
     await navigator.clipboard.writeText(
-      `${summary.summary}\n\n${summary.disclaimer[summaryLang]}`
+      `${(summary as { summary?: string; report?: { executive_summary?: string } }).summary || (summary as { report?: { executive_summary?: string } }).report?.executive_summary || ""}\n\n${summary.disclaimer[summaryLang]}`
     );
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
@@ -692,7 +693,54 @@ export default function DoctorPortalPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {history!.records.map((rec) => {
+            {(() => {
+              const isRx = (t?: string | null) => {
+                const lower = (t || "").toLowerCase();
+                return lower.includes("prescription") || lower.includes("rx") || lower.includes("প্রেসক্রিপশন");
+              };
+              const grouped = new Map<string, MedicalRecord[]>();
+              history!.records.forEach((r) => {
+                const key = (r.visit_date || r.created_at || "Unknown Date").slice(0, 10);
+                const list = grouped.get(key) || [];
+                list.push(r);
+                grouped.set(key, list);
+              });
+              grouped.forEach((list) => {
+                list.sort((a, b) => {
+                  const diff = (isRx(a.document_type) ? 0 : 1) - (isRx(b.document_type) ? 0 : 1);
+                  return diff !== 0 ? diff : (a.created_at || "").localeCompare(b.created_at || "");
+                });
+              });
+              const entries = Array.from(grouped.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+              return entries.map(([dateKey, dayRecords]) => {
+                const attachedCount = dayRecords.filter((r) => Boolean(r.file_url)).length;
+                return (
+                  <section key={dateKey} className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/80">
+                      <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                        <Calendar className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                        <span>{dateKey}</span>
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {dayRecords.length} {lang === "bn" ? "টি রেকর্ড" : dayRecords.length === 1 ? "record" : "records"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewRec(dayRecords[0])}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          attachedCount > 0
+                            ? "bg-teal-600 text-white hover:bg-teal-700"
+                            : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                        }`}
+                      >
+                        <Columns2 className="h-3.5 w-3.5" />
+                        {lang === "bn"
+                          ? `এই দিনের সব আসল কপি (${attachedCount}/${dayRecords.length})`
+                          : `View Day Originals (${attachedCount}/${dayRecords.length})`}
+                      </button>
+                    </div>
+                    <div className="space-y-3">
+                      {dayRecords.map((rec) => {
               const isOpen = expandedId === rec.id;
               return (
                 <div
@@ -727,14 +775,22 @@ export default function DoctorPortalPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {rec.file_url && (
+                      {rec.file_url ? (
                         <button
                           type="button"
                           onClick={() => setPreviewRec(rec)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-500/20 dark:text-teal-300"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          {lang === "bn" ? "আসল কপি দেখুন" : "View Original"}
+                          {lang === "bn" ? "ফুল স্ক্রিন / দিনের সব কপি" : "Full Screen / Day Originals"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRec(rec)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300/60 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
+                        >
+                          {lang === "bn" ? "আসল ফাইল নেই" : "No file attached"}
                         </button>
                       )}
                       <button
@@ -787,7 +843,12 @@ export default function DoctorPortalPage() {
                   )}
                 </div>
               );
-            })}
+                      })}
+                    </div>
+                  </section>
+                );
+              });
+            })()}
           </div>
         )
       ) : (history?.pending_tests || []).length === 0 ? (
@@ -812,17 +873,39 @@ export default function DoctorPortalPage() {
         </div>
       )}
 
-      {previewRec?.file_url && (
-        <DocumentModal
-          url={previewRec.file_url}
-          mimeType={previewRec.file_mime_type}
-          title={`${previewRec.document_type} — ${previewRec.visit_date || previewRec.created_at.slice(0, 10)}`}
-          subtitle={[previewRec.doctor_name || previewRec.referring_doctor, previewRec.hospital_or_clinic]
+      {previewRec && (() => {
+        const targetDate = (previewRec.visit_date || previewRec.created_at || "").slice(0, 10);
+        const isRxDoc = (t?: string | null) => {
+          const lower = (t || "").toLowerCase();
+          return lower.includes("prescription") || lower.includes("rx") || lower.includes("প্রেসক্রিপশন");
+        };
+        const sameDayRecords = (history?.records || [])
+          .filter((r) => (r.visit_date || r.created_at || "").slice(0, 10) === targetDate)
+          .sort((a, b) => {
+            const diff = (isRxDoc(a.document_type) ? 0 : 1) - (isRxDoc(b.document_type) ? 0 : 1);
+            return diff !== 0 ? diff : (a.created_at || "").localeCompare(b.created_at || "");
+          });
+        const docs = (sameDayRecords.length > 0 ? sameDayRecords : [previewRec]).map((r) => ({
+          id: r.id,
+          url: r.file_url,
+          mimeType: r.file_mime_type,
+          docType: r.document_type,
+          title: `${r.document_type} — ${(r.visit_date || r.created_at || "").slice(0, 10)}`,
+          subtitle: [r.doctor_name || r.referring_doctor, r.hospital_or_clinic]
             .filter(Boolean)
-            .join(" • ")}
-          onClose={() => setPreviewRec(null)}
-        />
-      )}
+            .join(" • "),
+        }));
+        const startIdx = Math.max(0, docs.findIndex((d) => d.id === previewRec.id));
+        return (
+          <DocumentModal
+            documents={docs}
+            initialIndex={startIdx}
+            dateLabel={targetDate}
+            lang={lang}
+            onClose={() => setPreviewRec(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
