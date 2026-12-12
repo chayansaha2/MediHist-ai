@@ -127,3 +127,6 @@ async def export_ml_observations(user_id: Optional[str] = None):
         return {"count": len(data), "observations": data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
+
+from app.api.doctor import router as doctor_router
+app.include_router(doctor_router)
