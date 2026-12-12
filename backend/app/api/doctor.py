@@ -129,7 +129,7 @@ def _send_otp_email(to_email: str, username: str, otp: str) -> bool:
 
     try:
         context = ssl.create_default_context()
-        with smtplib.SMTP_SSL(smtp_host, smtp_port, context=context) as server:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10, context=context) as server:
             server.login(smtp_email, smtp_pass)
             server.send_message(msg)
         return True
