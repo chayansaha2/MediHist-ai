@@ -36,9 +36,12 @@ class ClinicalObservation(BaseModel):
 
 class ExtractedMedicalRecord(BaseModel):
     document_type: str = Field(description="Type of document: Prescription, Lab Report, Imaging Report, or Discharge Summary")
-    doctor_name: Optional[str] = Field(None, description="Name of the consulting doctor")
+    doctor_name: Optional[str] = Field(None, description="Primary consulting doctor name")
+    referring_doctor: Optional[str] = Field(None, description="Doctor who referred or advised the lab/imaging test, if listed")
+    reporting_doctor: Optional[str] = Field(None, description="Pathologist, radiologist, or doctor who signed off the report, if listed")
     hospital_or_clinic: Optional[str] = Field(None, description="Hospital or diagnostic center name")
     visit_date: Optional[str] = Field(None, description="Date of visit or report in YYYY-MM-DD format if available")
+    visit_time: Optional[str] = Field(None, description="Time of visit or sample/report in 24-hour HH:MM format if available")
     diagnosis_or_symptoms: List[str] = Field(default_factory=list, description="Identified symptoms or diagnosis")
     medications: List[Medication] = Field(default_factory=list, description="List of prescribed medicines")
     recommended_tests: List[RecommendedTest] = Field(default_factory=list, description="List of advised medical tests")
@@ -48,3 +51,23 @@ class ExtractedMedicalRecord(BaseModel):
     )
     summary_en: str = Field(description="Concise clinical summary in English")
     summary_bn: str = Field(description="Patient-friendly summary translated into simple Bengali")
+
+
+class CompletedTestMatch(BaseModel):
+    matched_test_ids: List[str] = Field(
+        default_factory=list,
+        description="List of pending test UUIDs that are clearly fulfilled by the newly uploaded report"
+    )
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(..., min_length=1, description="User question about their medical history (English or Bengali)")
+    user_id: str = Field(default="default_user", description="Patient user identifier")
+    language: str = Field(default="auto", description="Response language: 'auto', 'en', or 'bn'")
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    sources: List[dict]
+    pending_tests_count: int
+    disclaimer: dict

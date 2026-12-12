@@ -2,6 +2,7 @@ from typing import Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.models.record_schema import ChatRequest, ChatResponse
 from app.services.ocr_service import extract_medical_document
 from app.services.db_service import (
     save_medical_record,
@@ -10,11 +11,12 @@ from app.services.db_service import (
     get_registered_features,
     get_ml_observations,
 )
+from app.services.ai_service import answer_health_query, generate_doctor_summary
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="AI-driven personal health record management backend with dynamic ML feature registry",
+    description="AI-driven personal health record management backend with RAG assistant and dynamic ML feature registry",
 )
 
 app.add_middleware(
@@ -37,8 +39,8 @@ async def upload_and_save_record(
     file: UploadFile = File(...), user_id: str = "default_user"
 ):
     """
-    Extracts structured clinical data and dynamic observations from a medical image,
-    registers new features globally, generates vector embeddings, and saves to Supabase.
+    Extracts structured clinical data, metadata, and dynamic observations from a medical image,
+    auto-links any fulfilled pending tests, registers new ML features, and saves to Supabase.
     """
     if not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Uploaded file must be an image.")
@@ -51,6 +53,7 @@ async def upload_and_save_record(
             "message": "Medical record extracted and saved successfully.",
             "record_id": saved_record["id"],
             "observations_saved": saved_record["observations_saved"],
+            "completed_tests_linked": saved_record["completed_tests_linked"],
             "data": extracted_data,
         }
     except Exception as e:
@@ -65,6 +68,28 @@ async def list_medical_records(user_id: str = "default_user"):
         return {"count": len(records), "records": records}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch records: {str(e)}")
+
+
+@app.get("/api/v1/records/summary")
+async def doctor_pre_visit_summary(user_id: str = "default_user", language: str = "en"):
+    """Generates a concise pre-visit clinical summary for a consulting doctor ('en' or 'bn')."""
+    try:
+        return await generate_doctor_summary(user_id=user_id, language=language)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Summary generation failed: {str(e)}")
+
+
+@app.post("/api/v1/chat", response_model=ChatResponse)
+async def chat_with_health_records(request: ChatRequest):
+    """RAG-powered AI assistant for querying personal medical history in English or Bengali."""
+    try:
+        return await answer_health_query(
+            question=request.question,
+            user_id=request.user_id,
+            language=request.language,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Chat query failed: {str(e)}")
 
 
 @app.get("/api/v1/tests/pending")
